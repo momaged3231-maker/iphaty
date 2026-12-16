@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  TECHNICIAN
+  VIEWER
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+}
+
+enum DeviceType {
+  ROUTER
+  ACCESS_POINT
+  CAMERA
+  NVR
+  SWITCH
+  SERVER
+  OTHER
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         Role       @default(TECHNICIAN)
+  projects     Project[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  customer    String
+  location    String?
+  phone       String?
+  notes       String?
+  status      ProjectStatus @default(PLANNING)
+  ownerId     String
+  owner       User          @relation(fields: [ownerId], references: [id])
+  devices     Device[]
+  auditLogs   AuditLog[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([ownerId])
+  @@index([name])
+  @@index([customer])
+}
+
+model Device {
+  id        String     @id @default(cuid())
+  name      String
+  type      DeviceType
+  brand     String?
+  model     String?
+  ipAddress String?
+  gateway   String?
+  vlan      String?
+  port      Int?
+  macAddress String?
+  notes     String?
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  credentials Credential[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([projectId])
+  @@index([ipAddress])
+  @@index([macAddress])
+}
+
+model Credential {
+  id           String   @id @default(cuid())
+  deviceId     String
+  device       Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  label        String   @default("Admin")
+  username     String?
+  passwordEnc  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([deviceId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  details    String?
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  projectId  String?
+  project    Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([projectId])
+  @@index([createdAt])
+}
